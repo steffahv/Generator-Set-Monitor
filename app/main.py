@@ -40,6 +40,12 @@ ANALYTICS_WEEKLY_LEGACY_LAST_SNAPSHOT = pd.Timestamp("2026-10-16")
 ANALYTICS_WEEKLY_PUBLISHED_OVERRIDES = {
     ("running_hours", pd.Timestamp("2026-10-12"), "Ancash"): 132.5,
 }
+
+# Rolling window of months shown in the monthly chart (current month included).
+MONTHLY_VISIBLE_PERIODS = 7
+# Rolling window of ISO weeks shown in the weekly chart (current week included).
+WEEKLY_VISIBLE_PERIODS = 5
+
 _analytics_history_cache = {}
 _analytics_history_cache_lock = Lock()
 REGION_ALIASES = {
@@ -269,7 +275,14 @@ def sanitize_generator_value(key: str, value):
 
 @app.get("/")
 def read_index():
-    return FileResponse("public/index.html")
+    return FileResponse(
+        "public/index.html",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
 
 app.add_middleware(
     CORSMiddleware,
@@ -868,12 +881,12 @@ def generator_trends(
 
     if granularity == "month":
         monthly_chart_start = pd.Timestamp("2026-05-01")
-        visible_periods = grouped.index[grouped.index >= monthly_chart_start][-12:]
+        visible_periods = grouped.index[grouped.index >= monthly_chart_start][-MONTHLY_VISIBLE_PERIODS:]
         label_for_period = lambda value: value.strftime("%b-%y")
         accumulated_series = grouped.sum(axis=1).cumsum()
         regional_accumulated = grouped.cumsum(axis=0)
     else:
-        visible_periods = grouped.index[-4:]
+        visible_periods = grouped.index[-WEEKLY_VISIBLE_PERIODS:]
         label_for_period = lambda value: f"Week {value.isocalendar().week} ({value.isocalendar().year})"
         week_start_months = pd.Series(
             grouped.index.to_period("M"),

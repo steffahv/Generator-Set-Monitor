@@ -1,8 +1,19 @@
 from datetime import date
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app import main
+
+
+def test_root_index_avoids_browser_cache():
+    client = TestClient(main.app)
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.headers.get("Cache-Control") == "no-store, no-cache, must-revalidate, max-age=0"
+    assert response.headers.get("Pragma") == "no-cache"
+    assert response.headers.get("Expires") == "0"
 
 
 @pytest.mark.parametrize("metric", ["running_hours", "num_starts"])
@@ -56,7 +67,7 @@ def test_weekly_accumulation_resets_by_calendar_month(monkeypatch):
         "2026-11-13": 200.0,
     }
     records = [
-        (1, 1, "Test site", "Ancash", "generator", 1, day, value)
+        (1, 1, "Test site", "San Martin", "generator", 1, day, value)
         for day, value in readings.items()
     ]
     monkeypatch.setattr(main, "get_cached_analytics_history", lambda *args: records)
@@ -78,16 +89,21 @@ def test_weekly_accumulation_resets_by_calendar_month(monkeypatch):
         reference_date=date(2026, 11, 13),
         db=FakeDB(),
     )
-    ancash = next(item for item in result["regional_accumulated"] if item["name"] == "Ancash")
+    san_martin = next(item for item in result["regional_accumulated"] if item["name"] == "San Martin")
 
+    # San Martin avoids the published Week 42 Ancash override. Week 42 is a
+    # legacy (pre-cutover) week read via SQL, which FakeDB leaves empty.
     assert result["labels"] == [
+        "Week 42 (2026)",
         "Week 43 (2026)",
         "Week 44 (2026)",
         "Week 45 (2026)",
         "Week 46 (2026)",
     ]
-    assert ancash["values"] == [20.0, 40.0, 30.0, 70.0]
-    assert result["accumulated"] == [20.0, 40.0, 30.0, 70.0]
+    assert san_martin["values"] == [0.0, 10.0, 30.0, 30.0, 70.0]
+    # The GE total also carries the fixed Week 42 Ancash value (132.5) through
+    # October, then resets with Week 45 (Monday Nov 2).
+    assert result["accumulated"] == [132.5, 142.5, 162.5, 30.0, 70.0]
 
 
 def test_monthly_trend_uses_calendar_month_boundary_not_cross_month_week(monkeypatch):

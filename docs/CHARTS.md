@@ -47,7 +47,7 @@ Unsupported values return HTTP 400. Missing `region_historical_baseline` or requ
 
 Response fields:
 
-- `labels`: monthly view includes periods from May 2026 (up to 12); weekly view includes only the latest four ISO weeks through the effective reference date.
+- `labels`: monthly view shows a rolling window of the latest 7 months (current month included), never earlier than May 2026; weekly view includes only the latest 5 ISO weeks (`WEEKLY_VISIBLE_PERIODS`) through the effective reference date.
 - `sites`: four `{name, values}` regional series (the `sites` key is retained for frontend compatibility): `San Martin`, `Arequipa`, `La Libertad`, and `Ancash`.
 - `total`: horizontal sum of the four regional period values.
 - `accumulated`: monthly cumulative total or weekly total accumulated within the calendar month when each ISO week starts.
@@ -129,7 +129,7 @@ Operational and baseline values are not added together for one cell. This is a c
 - **Monthly accumulated:** cumulative sum of calendar-month GE totals through the full available timeline. A September point therefore includes January through September, not September alone.
 - **Weekly accumulated:** cumulative sum of weekly GE totals within the calendar month when each ISO week starts. A week crossing a month boundary belongs to the month containing its Monday.
 
-Monthly accumulation is calculated over the full available timeline before the chart is sliced to its latest 12 labels, so earlier months still contribute to the displayed cumulative values. Weekly accumulation also uses the full available timeline and resets at calendar-month boundaries based on each ISO week's Monday. The chart still displays only the latest four weeks, but the accumulated table value includes earlier weeks from that month even when they are outside the visible chart window.
+Monthly accumulation is calculated over the full available timeline before the chart is sliced to its visible window of the latest 7 months (`MONTHLY_VISIBLE_PERIODS` in `app/main.py`, never earlier than May 2026), so earlier months still contribute to the displayed cumulative values. Weekly accumulation also uses the full available timeline and resets at calendar-month boundaries based on each ISO week's Monday. The chart displays only the latest 5 weeks (`WEEKLY_VISIBLE_PERIODS`), but the accumulated table value includes earlier weeks from that month even when they are outside the visible chart window.
 
 ## Snapshot comparison and missing coverage
 
@@ -146,7 +146,7 @@ The response includes the actual dates selected. Missing devices are not matched
 
 The charts view makes a second request for the other counter so it can show both metrics regardless of which metric is plotted. The selected metric response draws the line chart and initial summary immediately; the companion response then fills any values sourced from chart periods.
 
-- **Genset turned on (Num Starts):** the regional `num_starts` period variance for the latest displayed period.
+- **GE START COUNT:** the regional `num_starts` period variance for the latest displayed period.
 - **Running Hours:** the regional `running_hours` period variance for that period.
 - **Accumulated:** per-region running-hours accumulation using the chart's grouping rule. For weekly charts it is month-to-date, grouped by the month containing the week's Monday; the total row is the sum of the regional values.
 - **Sites with Running Hrs VAR > 10:** up to ten operational sites sorted by descending site-level `running_hours` variance for that same period. The `Times` column shows the site's `num_starts` variance when available.
